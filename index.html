@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FPV DroneBoard - игра для пилотов дронов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e1a 0%, #1a2a3a 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Шапка */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px 30px;
+            border-radius: 16px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header h1 {
+            color: #00d4ff;
+            font-size: 1.8rem;
+        }
+        .header h1 span {
+            color: #ff6b35;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+            font-size: 1.1rem;
+        }
+        .stats div {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 8px 20px;
+            border-radius: 20px;
+        }
+        .stats .correct {
+            color: #81c784;
+        }
+        .stats .wrong {
+            color: #ef9a9a;
+        }
+
+        /* Основная сетка */
+        .game-layout {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 30px;
+        }
+
+        /* Левая часть - доска */
+        .board-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .cell-start {
+            background: rgba(46, 125, 50, 0.3);
+            border-color: #66bb6a;
+        }
+
+        .cell-finish {
+            background: rgba(211, 47, 47, 0.3);
+            border-color: #ef5350;
+            animation: pulse 2s infinite;
+        }
+
+        .cell-special {
+            background: rgba(255, 193, 7, 0.15);
+            border-color: #ffd54f;
+        }
+
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+                background: rgba(211, 47, 47, 0.4);
+            }
+        }
+
+        /* Игрок */
+        .player {
+            width: 70%;
+            height: 70%;
+            border-radius: 50%;
+            position: absolute;
+            border: 3px solid #fff;
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .player-main {
+            background: linear-gradient(135deg, #00d4ff, #0088cc);
+            width: 65%;
+            height: 65%;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .player-bot {
+            background: linear-gradient(135deg, #ff6b35, #cc4400);
+            width: 45%;
+            height: 45%;
+            left: 15%;
+            top: 15%;
+        }
+
+        /* Информация о ходе */
+        .turn-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px 20px;
+            border-radius: 12px;
+        }
+
+        .dice-container {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        #dice-result {
+            font-size: 2.5rem;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px 20px;
+            border-radius: 12px;
+            min-width: 70px;
+            text-align: center;
+        }
+
+        #roll-btn {
+            background: linear-gradient(135deg, #00d4ff, #0088cc);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+        }
+
+        #roll-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0, 212, 255, 0.5);
+        }
+
+        #roll-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Правая часть - вопрос */
+        .question-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            min-height: 400px;
+        }
+
+        .question-section.hidden {
+            display: none;
+        }
+
+        #question-text {
+            font-size: 1.3rem;
+            margin-bottom: 25px;
+            color: #e0e0e0;
+            line-height: 1.6;
+            min-height: 80px;
+        }
+
+        .answers-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .answer-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            color: #fff;
+            padding: 15px 20px;
+            border-radius: 12px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+        }
+
+        .answer-btn:hover:not(:disabled) {
+            background: rgba(0, 212, 255, 0.2);
+            border-color: #00d4ff;
+            transform: scale(1.02);
+        }
+
+        .answer-btn.correct {
+            background: rgba(76, 175, 80, 0.3);
+            border-color: #66bb6a;
+            animation: correctFlash 0.5s ease;
+        }
+
+        .answer-btn.wrong {
+            background: rgba(244, 67, 54, 0.3);
+            border-color: #ef5350;
+            animation: wrongShake 0.5s ease;
+        }
+
+        .answer-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        @keyframes correctFlash {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+                background: rgba(76, 175, 80, 0.5);
+            }
+        }
+
+        @keyframes wrongShake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            25% {
+                transform: translateX(-10px);
+            }
+            75% {
+                transform: translateX(10px);
+            }
+        }
+
+        /* Индикатор прогресса */
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d4ff, #ff6b35);
+            transition: width 0.5s ease;
+            border-radius: 3px;
+        }
+
+        /* Состояние победы */
+        .victory {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        .victory h2 {
+            font-size: 2.5rem;
+            color: #ffd54f;
+            margin-bottom: 15px;
+        }
+        .victory p {
+            font-size: 1.2rem;
+            color: #bdbdbd;
+        }
+        .victory .emoji {
+            font-size: 4rem;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .game-layout {
+                grid-template-columns: 1fr;
+            }
+            #board {
+                grid-template-columns: repeat(6, 1fr);
+            }
+            .answers-grid {
+                grid-template-columns: 1fr;
+            }
+            .header {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+            .stats {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Шапка -->
+        <div class="header">
+            <h1>✈️ FPV<span>DroneBoard</span></h1>
+            <div class="stats">
+                <div>🎯 Клетка: <span id="position-display">1</span>/<span id="total-cells-display">30</span></div>
+                <div class="correct">✅ Верно: <span id="correct-count">0</span></div>
+                <div class="wrong">❌ Неверно: <span id="wrong-count">0</span></div>
+            </div>
+        </div>
+
+        <!-- Основная игра -->
+        <div class="game-layout">
+            <!-- Доска -->
+            <div class="board-section">
+                <div id="board"></div>
+                <div class="turn-info">
+                    <div>
+                        <span style="color: #00d4ff;">●</span> Вы: <span id="player-pos">1</span>
+                        <span style="color: #ff6b35; margin-left: 20px;">●</span> Бот: <span id="bot-pos">1</span>
+                    </div>
+                    <div class="dice-container">
+                        <span id="dice-result">⚀</span>
+                        <button id="roll-btn">🎲 Бросить</button>
+                    </div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill" style="width: 3.3%"></div>
+                </div>
+            </div>
+
+            <!-- Вопрос -->
+            <div class="question-section" id="question-section">
+                <div id="question-text">
+                    🚁 Нажмите "Бросить кубик", чтобы начать полёт!
+                </div>
+                <div class="answers-grid" id="answers-grid">
+                    <button class="answer-btn" disabled>A.</button>
+                    <button class="answer-btn" disabled>B.</button>
+                    <button class="answer-btn" disabled>C.</button>
+                    <button class="answer-btn" disabled>D.</button>
+                </div>
+                <div style="margin-top: 15px; font-size: 0.9rem; color: #888;">
+                    <span id="feedback-message"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =============================================
+        // 1. КОНФИГУРАЦИЯ И ДАННЫЕ
+        // =============================================
+        const TOTAL_CELLS = 30;
+        const CELLS_PER_ROW = 8;
+
+        // Игроки
+        const player = {
+            name: 'Вы',
+            position: 0,
+            color: '#00d4ff'
+        };
+        const bot = {
+            name: 'Бот',
+            position: 0,
+            color: '#ff6b35',
+            isBot: true
+        };
+
+        let currentPlayer = 'player';
+        let isWaitingForAnswer = false;
+        let correctCount = 0;
+        let wrongCount = 0;
+        let gameOver = false;
+
+        // =============================================
+        // 2. ВОПРОСЫ ПО FPV-ДРОНАМ (35 штук)
+        // =============================================
+        const questions = [{
+            q: 'Что означает аббревиатура FPV?',
+            options: [
+                'First Person View',
+                'Fast Propeller Velocity',
+                'Fly Perfect Vision',
+                'Front Position Video'
+            ],
+            correct: 0
+        }, {
+            q: 'Какое напряжение у полностью заряженной банки LiPo?',
+            options: ['3.7V', '4.2V', '4.35V', '3.3V'],
+            correct: 1
+        }, {
+            q: 'Что такое C-рейт (C-rating) у аккумулятора?',
+            options: [
+                'Ёмкость в ампер-часах',
+                'Максимальный ток разряда',
+                'Внутреннее сопротивление',
+                'Количество циклов зарядки'
+            ],
+            correct: 1
+        }, {
+            q: 'Какой протокол управления ESC сейчас самый современный?',
+            options: ['PWM', 'Oneshot', 'Multishot', 'DShot'],
+            correct: 3
+        }, {
+            q: 'Для чего нужен конденсатор на плате ESC?',
+            options: [
+                'Для красоты',
+                'Сглаживает скачки напряжения',
+                'Увеличивает мощность',
+                'Уменьшает вес'
+            ],
+            correct: 1
+        }, {
+            q: 'Что означает маркировка мотора 2207?',
+            options: [
+                'Диаметр статора 22мм, высота магнита 7мм',
+                'Мощность 2207W',
+                'Количество витков 22, напряжение 7V',
+                'Диаметр вала 2.2мм, длина 7мм'
+            ],
+            correct: 0
+        }, {
+            q: 'Какой шаг пропеллера (Pitch) даст бóльшую тягу?',
+            options: ['Меньший шаг', 'Больший шаг', 'Шаг не влияет', 'Зависит от погоды'],
+            correct: 1
+        }, {
+            q: 'Что такое ELRS в контексте FPV?',
+            options: [
+                'Протокол радиосвязи',
+                'Тип аккумулятора',
+                'Название пропеллера',
+                'Режим полета'
+            ],
+            correct: 0
+        }, {
+            q: 'На какой частоте работают видеопередатчики (VTX)?',
+            options: ['2.4 GHz', '5.8 GHz', '900 MHz', '433 MHz'],
+            correct: 1
+        }, {
+            q: 'Что такое RSSI?',
+            options: [
+                'Уровень сигнала приёмника',
+                'Скорость вращения моторов',
+                'Напряжение батареи',
+                'Ток потребления'
+            ],
+            correct: 0
+        }, {
+            q: 'До какого напряжения нельзя разряжать LiPo банку?',
+            options: ['2.5V', '3.0V', '3.3V', '3.7V'],
+            correct: 2
+        }, {
+            q: 'Что такое "вихревое кольцо" у дрона?',
+            options: [
+                'Резкий набор высоты',
+                'Проваливание вниз на собственном потоке',
+                'Потеря управления по крену',
+                'Перегрев аккумулятора'
+            ],
+            correct: 1
+        }, {
+            q: 'Что такое Fail-Safe у дрона?',
+            options: [
+                'Защита от перегрева',
+                'Действия при потере сигнала',
+                'Режим экономии батареи',
+                'Калибровка датчиков'
+            ],
+            correct: 1
+        }, {
+            q: 'Какой припой лучше для силовых проводов?',
+            options: ['60/40', '63/37 (легкоплавкий)', 'Серебряный', 'Алюминиевый'],
+            correct: 1
+        }, {
+            q: 'Зачем нужен балансировочный разъём на LiPo?',
+            options: [
+                'Для быстрой зарядки',
+                'Для контроля каждой банки',
+                'Для подключения к VTX',
+                'Для обновления прошивки'
+            ],
+            correct: 1
+        }, {
+            q: 'Что такое "Rate" в настройках Betaflight?',
+            options: [
+                'Скорость вращения дрона',
+                'Чувствительность стиков',
+                'Калибровка акселерометра',
+                'Настройка PID'
+            ],
+            correct: 1
+        }, {
+            q: 'Какая камера даёт меньше задержки?',
+            options: ['CMOS', 'CCD', 'Обе одинаково', 'Зависит от разрешения'],
+            correct: 1
+        }, {
+            q: 'Зачем дрону GPS-модуль?',
+            options: [
+                'Для возврата домой (RTH)',
+                'Для увеличения скорости',
+                'Для подсветки',
+                'Для записи видео'
+            ],
+            correct: 0
+        }, {
+            q: 'Что означает "2S" в маркировке аккумулятора?',
+            options: [
+                '2 банки последовательно',
+                '2 банки параллельно',
+                'Ёмкость 2000 mAh',
+                'Напряжение 2V'
+            ],
+            correct: 0
+        }, {
+            q: 'Какие пропеллеры эффективнее на высоких оборотах?',
+            options: ['Трёхлопастные', 'Двухлопастные', 'Пятилопастные', 'Не влияет'],
+            correct: 1
+        }, {
+            q: 'Что такое "Arming" дрона?',
+            options: [
+                'Включение моторов',
+                'Калибровка компаса',
+                'Запись полёта',
+                'Подключение к компьютеру'
+            ],
+            correct: 0
+        }, {
+            q: 'Что делает P-коэффициент в PID-регуляторе?',
+            options: [
+                'Компенсирует ошибку пропорционально',
+                'Сглаживает резкие движения',
+                'Убирает статическую ошибку',
+                'Отвечает за скорость реакции'
+            ],
+            correct: 0
+        }, {
+            q: 'Какой вес дрона в РФ требует постановки на учёт?',
+            options: ['Более 150 г', 'Более 250 г', 'Более 500 г', 'Все дроны'],
+            correct: 1
+        }, {
+            q: 'Что такое "OSD" в FPV-очках?',
+            options: [
+                'Данные о полёте на экране',
+                'Тип антенны',
+                'Режим стабилизации',
+                'Название прошивки'
+            ],
+            correct: 0
+        }, {
+            q: 'Какой разъем у FPV-камер?',
+            options: ['USB-C', 'Micro HDMI', 'M12 (28mm)', 'RCA'],
+            correct: 2
+        }, {
+            q: 'Что будет при перепутанной полярности батареи?',
+            options: [
+                'Ничего',
+                'Сгорит ESC',
+                'Дрон полетит задом',
+                'Зарядится аккумулятор'
+            ],
+            correct: 1
+        }, {
+            q: 'Какая антенна лучше в условиях препятствий?',
+            options: ['Палочная', 'Cloverleaf', 'Патч-антенна', 'Helical'],
+            correct: 2
+        }, {
+            q: 'Что такое "SmartAudio" у VTX?',
+            options: [
+                'Управление частотами через протокол',
+                'Встроенный микрофон',
+                'Шумоподавление',
+                'Режим экономии энергии'
+            ],
+            correct: 0
+        }, {
+            q: 'Какой режим даёт полный контроль без стабилизации?',
+            options: ['Angle', 'Horizon', 'Acro (Rate)', 'GPS Hold'],
+            correct: 2
+        }, {
+            q: 'Зачем нужен фильтр D-Term в Betaflight?',
+            options: [
+                'Подавление шумов на высоких частотах',
+                'Увеличение тяги',
+                'Калибровка аккумулятора',
+                'Настройка GPS'
+            ],
+            correct: 0
+        }, {
+            q: 'Что такое "jello" на записи с дрона?',
+            options: [
+                'Вибрация из-за дисбаланса пропеллеров',
+                'Замедление видео',
+                'Потеря сигнала',
+                'Перегрев камеры'
+            ],
+            correct: 0
+        }, {
+            q: 'Какой разъем питания у большинства FPV-дронов?',
+            options: ['XT30', 'XT60', 'JST', 'Deans'],
+            correct: 1
+        }, {
+            q: 'Для чего нужен барометр на полётном контроллере?',
+            options: [
+                'Определение высоты',
+                'Определение скорости',
+                'Определение направления',
+                'Определение температуры'
+            ],
+            correct: 0
+        }, {
+            q: 'Какой стандарт видеопередачи используется в цифровых FPV-системах?',
+            options: ['DJI FPV', 'HDZero', 'Walksnail', 'Все варианты'],
+            correct: 3
+        }, {
+            q: 'Что означает "Betaflight" в мире FPV?',
+            options: [
+                'Название прошивки для полётных контроллеров',
+                'Тип аккумулятора',
+                'Модель дрона',
+                'Режим полёта'
+            ],
+            correct: 0
+        }];
+
+        // =============================================
+        // 3. ПОСТРОЕНИЕ ДОСКИ
+        // =============================================
+        const boardEl = document.getElementById('board');
+
+        function buildBoard() {
+            boardEl.innerHTML = '';
+            for (let i = 0; i < TOTAL_CELLS; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.index = i;
+
+                if (i === 0) cell.classList.add('cell-start');
+                if (i === TOTAL_CELLS - 1) cell.classList.add('cell-finish');
+
+                // Специальные клетки
+                if (i === 5 || i === 12 || i === 19 || i === 25) {
+                    cell.classList.add('cell-special');
+                    cell.textContent = '⚡';
+                }
+
+                const number = document.createElement('span');
+                number.style.cssText = 'position:absolute; bottom:3px; right:5px; font-size:10px; opacity:0.3;';
+                number.textContent = i + 1;
+                cell.appendChild(number);
+
+                boardEl.appendChild(cell);
+            }
+        }
+        buildBoard();
+
+        // =============================================
+        // 4. ОТРИСОВКА ИГРОКОВ
+        // =============================================
+        function renderPlayers() {
+            document.querySelectorAll('.player').forEach(el => el.remove());
+
+            const playerCell = document.querySelector(`.cell[data-index="${player.position}"]`);
+            if (playerCell) {
+                const p = document.createElement('div');
+                p.className = 'player player-main';
+                p.textContent = '✈️';
+                playerCell.appendChild(p);
+            }
+
+            if (bot.position < TOTAL_CELLS) {
+                const botCell = document.querySelector(`.cell[data-index="${bot.position}"]`);
+                if (botCell) {
+                    const b = document.createElement('div');
+                    b.className = 'player player-bot';
+                    b.textContent = '🤖';
+                    botCell.appendChild(b);
+                }
+            }
+
+            document.getElementById('player-pos').textContent = player.position + 1;
+            document.getElementById('bot-pos').textContent = bot.position + 1;
+            document.getElementById('position-display').textContent = player.position + 1;
+            document.getElementById('total-cells-display').textContent = TOTAL_CELLS;
+
+            const progress = (player.position / (TOTAL_CELLS - 1)) * 100;
+            document.getElementById('progress-fill').style.width = Math.min(progress, 100) + '%';
+
+            if (player.position >= TOTAL_CELLS - 1 && !gameOver) {
+                gameOver = true;
+                showVictory('🏆 Вы победили! Отличный полёт!', '🚁');
+            } else if (bot.position >= TOTAL_CELLS - 1 && !gameOver) {
+                gameOver = true;
+                showVictory('🤖 Бот победил! Попробуйте еще раз!', '💪');
+            }
+        }
+
+        // =============================================
+        // 5. ПОКАЗ ПОБЕДЫ
+        // =============================================
+        function showVictory(message, emoji) {
+            const section = document.getElementById('question-section');
+            section.innerHTML = `
+                <div class="victory">
+                    <span class="emoji">${emoji}</span>
+                    <h2>${message}</h2>
+                    <p>Правильных ответов: ${correctCount}<br>
+                    Неправильных: ${wrongCount}<br>
+                    <button onclick="location.reload()" style="margin-top:20px; 
+                        background:#00d4ff; border:none; padding:12px 30px; 
+                        border-radius:30px; font-size:1.1rem; color:#fff; 
+                        cursor:pointer; font-weight:bold;">
+                        🔄 Новый полёт
+                    </button>
+                </div>
+            `;
+            document.getElementById('roll-btn').disabled = true;
+        }
+
+        // =============================================
+        // 6. ЛОГИКА ХОДА
+        // =============================================
+        const rollBtn = document.getElementById('roll-btn');
+        const diceResult = document.getElementById('dice-result');
+        const questionText = document.getElementById('question-text');
+        const answersGrid = document.getElementById('answers-grid');
+        const feedbackMessage = document.getElementById('feedback-message');
+
+        function getRandomQuestion() {
+            return questions[Math.floor(Math.random() * questions.length)];
+        }
+
+        rollBtn.addEventListener('click', function() {
+            if (isWaitingForAnswer || gameOver) return;
+            if (player.position >= TOTAL_CELLS - 1) return;
+
+            const dice = Math.floor(Math.random() * 6) + 1;
+            const diceSymbols = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+            diceResult.textContent = diceSymbols[dice - 1];
+
+            rollBtn.disabled = true;
+            isWaitingForAnswer = true;
+
+            const q = getRandomQuestion();
+            questionText.textContent = `❓ ${q.q}`;
+            feedbackMessage.textContent = 'Выберите один из вариантов';
+
+            answersGrid.innerHTML = '';
+            const letters = ['A', 'B', 'C', 'D'];
+            q.options.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'answer-btn';
+                btn.textContent = `${letters[index]}. ${option}`;
+                btn.dataset.index = index;
+                btn.addEventListener('click', () => handleAnswer(index, q.correct, dice));
+                answersGrid.appendChild(btn);
+            });
+
+            window._currentQuestion = q;
+            window._currentDice = dice;
+        });
+
+        // =============================================
+        // 7. ОБРАБОТКА ОТВЕТА
+        // =============================================
+        function handleAnswer(selected, correct, dice) {
+            if (!isWaitingForAnswer) return;
+
+            const buttons = document.querySelectorAll('.answer-btn');
+            buttons.forEach((btn, index) => {
+                btn.disabled = true;
+                if (index === correct) btn.classList.add('correct');
+                if (index === selected && selected !== correct) btn.classList.add('wrong');
+            });
+
+            const isCorrect = selected === correct;
+            if (isCorrect) {
+                correctCount++;
+                document.getElementById('correct-count').textContent = correctCount;
+                feedbackMessage.innerHTML = '✅ Правильно! Отличные знания!';
+                let newPos = player.position + dice;
+                if (newPos >= TOTAL_CELLS) newPos = TOTAL_CELLS - 1;
+                player.position = newPos;
+            } else {
+                wrongCount++;
+                document.getElementById('wrong-count').textContent = wrongCount;
+                feedbackMessage.innerHTML = `❌ Неправильно! Правильно: ${['A','B','C','D'][correct]}`;
+            }
+
+            renderPlayers();
+
+            if (player.position >= TOTAL_CELLS - 1) {
+                isWaitingForAnswer = false;
+                return;
+            }
+
+            setTimeout(() => {
+                if (!gameOver) {
+                    botTurn();
+                }
+            }, 1500);
+        }
+
+        // =============================================
+        // 8. ХОД БОТА
+        // =============================================
+        function botTurn() {
+            if (gameOver) return;
+            if (bot.position >= TOTAL_CELLS - 1) return;
+
+            const dice = Math.floor(Math.random() * 6) + 1;
+            const q = getRandomQuestion();
+            const botAnswer = Math.random() < 0.65 ? q.correct : Math.floor(Math.random() * 4);
+
+            questionText.innerHTML = `🤖 Ход бота: ${q.q}`;
+            feedbackMessage.innerHTML = `Бот выбрал вариант ${['A','B','C','D'][botAnswer]}...`;
+
+            const isCorrect = botAnswer === q.correct;
+            if (isCorrect) {
+                let newPos = bot.position + dice;
+                if (newPos >= TOTAL_CELLS) newPos = TOTAL_CELLS - 1;
+                bot.position = newPos;
+                feedbackMessage.innerHTML += ' ✅ Бот ответил правильно!';
+            } else {
+                feedbackMessage.innerHTML += ` ❌ Бот ошибся. Правильно: ${['A','B','C','D'][q.correct]}`;
+            }
+
+            renderPlayers();
+
+            if (bot.position >= TOTAL_CELLS - 1) {
+                isWaitingForAnswer = false;
+                return;
+            }
+
+            setTimeout(() => {
+                if (!gameOver) {
+                    isWaitingForAnswer = false;
+                    rollBtn.disabled = false;
+                    questionText.innerHTML = '🚁 Ваш ход! Нажмите "Бросить кубик"';
+                    feedbackMessage.innerHTML = '';
+                    answersGrid.innerHTML = '';
+                    for (let i = 0; i < 4; i++) {
+                        const btn = document.createElement('button');
+                        btn.className = 'answer-btn';
+                        btn.disabled = true;
+                        btn.textContent = `${['A','B','C','D'][i]}. Ожидание...`;
+                        answersGrid.appendChild(btn);
+                    }
+                }
+            }, 2000);
+        }
+
+        // =============================================
+        // 9. СТАРТ ИГРЫ
+        // =============================================
+        renderPlayers();
+
+        questionText.innerHTML = '🚁 Добро пожаловать, FPV-пилот!<br>Нажмите "Бросить кубик" чтобы начать полёт!';
+        for (let i = 0; i < 4; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'answer-btn';
+            btn.disabled = true;
+            btn.textContent = `${['A','B','C','D'][i]}. Готовьтесь...`;
+            answersGrid.appendChild(btn);
+        }
+
+        console.log('✈️ FPV DroneBoard загружена! Удачи в полётах!');
+    </script>
+
+</body>
+</html>
